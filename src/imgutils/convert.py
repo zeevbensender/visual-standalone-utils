@@ -1,11 +1,15 @@
 """Convert an image file to a different format."""
 import argparse
+import base64
+from io import BytesIO
 import sys
 from pathlib import Path
 
+import cairosvg
 from PIL import Image, UnidentifiedImageError
 
 FORMATS = {
+    "svg": ("SVG", ".svg"),
     "png": ("PNG", ".png"),
     "jpeg": ("JPEG", ".jpg"),
     "jpg": ("JPEG", ".jpg"),
@@ -32,7 +36,7 @@ def parse_args(argv=None):
 
 
 def validate(input_path, fmt, output_dir, overwrite):
-    """Return (pillow_format, output_path) or raise ConvertError."""
+    """Return (pillow_format, output_path, rendered_svg) or raise ConvertError."""
     src = Path(input_path)
     if not src.exists():
         raise ConvertError(f"input path does not exist: {src}")
@@ -42,11 +46,16 @@ def validate(input_path, fmt, output_dir, overwrite):
     if key not in FORMATS:
         raise ConvertError(f"unsupported output format '{fmt}'; supported: {', '.join(sorted(FORMATS))}")
     target, ext = FORMATS[key]
+    rendered_svg = None
     try:
         with Image.open(src) as img:
             source_format = img.format
     except UnidentifiedImageError:
-        raise ConvertError(f"input is not a valid image: {src}")
+        try:
+            rendered_svg = cairosvg.svg2png(bytestring=src.read_bytes())
+            source_format = "SVG"
+        except Exception as e:
+            raise ConvertError(f"input is not a valid image or SVG: {src}: {e}")
     except OSError as e:
         raise ConvertError(f"cannot read input '{src}': {e}")
     if source_format not in {v[0] for v in FORMATS.values()}:
@@ -59,16 +68,30 @@ def validate(input_path, fmt, output_dir, overwrite):
     out = out_dir / (src.stem + ext)
     if out.exists() and not overwrite:
         raise ConvertError(f"output file exists (use --overwrite): {out}")
-    return target, out
+    return target, out, rendered_svg
 
 
 def convert(input_path, fmt, output_dir=None, overwrite=False):
-    target, out = validate(input_path, fmt, output_dir, overwrite)
+    target, out, rendered_svg = validate(input_path, fmt, output_dir, overwrite)
     try:
         out.parent.mkdir(parents=True, exist_ok=True)
-        with Image.open(input_path) as img:
+        image_source = BytesIO(rendered_svg) if rendered_svg is not None else input_path
+        with Image.open(image_source) as img:
             img.seek(0)
             img.load()
+            if target == "SVG":
+                png = BytesIO()
+                img.save(png, format="PNG")
+                encoded_image = base64.b64encode(png.getvalue()).decode("ascii")
+                svg = (
+                    f'<svg xmlns="http://www.w3.org/2000/svg" '
+                    f'width="{img.width}" height="{img.height}" '
+                    f'viewBox="0 0 {img.width} {img.height}">'
+                    f'<image width="{img.width}" height="{img.height}" '
+                    f'href="data:image/png;base64,{encoded_image}"/></svg>'
+                )
+                out.write_text(svg, encoding="utf-8")
+                return out
             if target in NO_ALPHA and (img.mode in ("RGBA", "LA", "PA") or "transparency" in img.info):
                 rgba = img.convert("RGBA")
                 bg = Image.new("RGB", rgba.size, (255, 255, 255))

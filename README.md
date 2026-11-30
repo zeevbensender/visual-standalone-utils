@@ -10,4 +10,4 @@ pytest
 ```
 img-convert --input photo.png --format jpeg [--output-dir out/] [-w|--overwrite]
 ```
-Supported formats: png, jpeg/jpg, webp, bmp, gif, tiff/tif. See `docs/` for specs.
+Supported formats: svg, png, jpeg/jpg, webp, bmp, gif, tiff/tif. SVG input is rasterized; raster input converted to SVG is embedded as a PNG image. See `docs/` for specs.

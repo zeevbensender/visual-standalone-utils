@@ -1,3 +1,6 @@
+from io import BytesIO
+
+import cairosvg
 import pytest
 from PIL import Image
 
@@ -75,3 +78,33 @@ def test_main_overwrite_short_option(png, capsys):
     convert(png, "gif")
     assert main(["-i", str(png), "-f", "gif", "-w"]) == 0
     assert "a.gif" in capsys.readouterr().out
+
+
+def test_convert_svg_to_png(tmp_path):
+    svg = tmp_path / "vector.svg"
+    svg.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="6">'
+        '<rect width="8" height="6" fill="red"/></svg>'
+    )
+
+    out = convert(svg, "png")
+
+    with Image.open(out) as image:
+        assert image.size == (8, 6)
+        assert image.getpixel((0, 0)) == (255, 0, 0)
+
+
+def test_convert_png_to_svg(png):
+    out = convert(png, "svg")
+
+    assert out.read_text().startswith('<svg xmlns="http://www.w3.org/2000/svg"')
+    with Image.open(BytesIO(cairosvg.svg2png(url=str(out)))) as rendered:
+        assert rendered.size == (4, 4)
+
+
+def test_invalid_svg(tmp_path):
+    svg = tmp_path / "invalid.svg"
+    svg.write_text("<svg>")
+
+    with pytest.raises(ConvertError, match="not a valid image"):
+        convert(svg, "png")
