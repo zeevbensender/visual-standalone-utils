@@ -27,7 +27,7 @@ def parse_args(argv=None):
     p.add_argument("-i", "--input", required=True, help="path to the input image")
     p.add_argument("-f", "--format", required=True, help="target format: " + ", ".join(sorted(FORMATS)))
     p.add_argument("-o", "--output-dir", help="output directory (default: input file's directory)")
-    p.add_argument("--overwrite", action="store_true", help="overwrite existing output file")
+    p.add_argument("-w", "--overwrite", action="store_true", help="overwrite existing output file")
     return p.parse_args(argv)
 
 

@@ -69,3 +69,9 @@ def test_main_exit_codes(png, capsys):
     assert main(["-i", str(png), "-f", "gif"]) == 0
     assert main(["-i", str(png), "-f", "png"]) == 1
     assert "error:" in capsys.readouterr().err
+
+
+def test_main_overwrite_short_option(png, capsys):
+    convert(png, "gif")
+    assert main(["-i", str(png), "-f", "gif", "-w"]) == 0
+    assert "a.gif" in capsys.readouterr().out

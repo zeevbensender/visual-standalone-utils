@@ -3,7 +3,7 @@ Arguments:
 - `--input` / `-i` (required): path to input image.
 - `--format` / `-f` (required): target format (e.g. png, jpeg, webp, bmp, gif, tiff).
 - `--output-dir` / `-o` (optional): defaults to the input file's directory.
-- `--overwrite` (optional flag, default false).
+- `-w` / `--overwrite` (optional flag, default false).
 
 Validation:
 1. Input exists, is a regular file, is readable.
